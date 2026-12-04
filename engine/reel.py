@@ -1,4 +1,5 @@
 """Reels: a spec (list of scenes) -> 1080x1920 30fps mp4 with generated soundtrack.
+Premium-minimal style: ink-green, brass gold hairlines, serif headlines, calm motion.
 
 Scene types and their fields (all text fields optional, sensible defaults):
   clock : top, time, l1, l2, notif_title, notif
@@ -7,7 +8,7 @@ Scene types and their fields (all text fields optional, sensible defaults):
   flip  : l1, l2, roles (list, last one lands with a hit), small
   wake  : serif, l1, l2, small
   seat  : l1, l2, seat_label
-  text  : l1, l2, small            (plain kinetic text on red glow)
+  text  : l1, l2, small            (plain kinetic text)
   end   : cta                       (brand end card; always last)
 Every scene has 'dur' in seconds (use multiples of 0.5; 2.5-4).
 """
@@ -17,151 +18,148 @@ import numpy as np
 from PIL import Image, ImageDraw
 from .core import *
 
-# ---------------- city ----------------
+# ---------------- city: gold line-art skyline ----------------
 random.seed(3)
 BUILD = []
 _x = -20
 while _x < W + 20:
     bw = random.randint(70, 150); BUILD.append([_x, bw, random.randint(200, 560), random.random()]); _x += bw + random.randint(-6, 10)
 MID = min(range(len(BUILD)), key=lambda i: abs(BUILD[i][0] - 610)); BUILD[MID][2] = 700; BUILD[MID][1] = 120
-WINS = [(bi, wx, wy, random.random()) for bi, (bx, bw, bh, _) in enumerate(BUILD) for wy in range(30, bh - 20, 42) for wx in range(14, bw - 22, 30)]
+WINS = [(bi, wx, wy, random.random()) for bi, (bx, bw, bh, _) in enumerate(BUILD) for wy in range(40, bh - 20, 56) for wx in range(18, bw - 22, 34)]
 BASE = 1560
 
 def draw_city(img, t, light_amt=1.0):
     lay = layer(); d = ImageDraw.Draw(lay)
     ps = []
     for i, (bx, bw, bh, r) in enumerate(BUILD):
-        p = eo(prog(t, r * 0.35, r * 0.35 + 0.7)); ps.append(p); h = bh * p
-        d.rectangle((bx, BASE - h, bx + bw, BASE), fill=(20, 18, 21, 255), outline=(48, 42, 46, 255), width=2)
+        p = eo(prog(t, r * 0.35, r * 0.35 + 0.9)); ps.append(p); h = bh * p
+        d.rectangle((bx, BASE - h, bx + bw, BASE), fill=INK + (255,), outline=GOLD_DIM + (255,), width=2)
         if i == MID and p > 0.95:
-            d.polygon([(bx + 40, BASE - h), (bx + bw - 40, BASE - h), (bx + bw / 2, BASE - h - 150)], fill=(20, 18, 21, 255), outline=(48, 42, 46, 255))
-            d.line((bx + bw / 2, BASE - h - 150, bx + bw / 2, BASE - h - 240), fill=(48, 42, 46, 255), width=3)
+            d.line([(bx + 40, BASE - h), (bx + bw / 2, BASE - h - 150), (bx + bw - 40, BASE - h)], fill=GOLD_DIM + (255,), width=2)
+            d.line((bx + bw / 2, BASE - h - 150, bx + bw / 2, BASE - h - 240), fill=GOLD + (255,), width=2)
     for (bi, wx, wy, r) in WINS:
         bx, bw, bh, _ = BUILD[bi]
-        if wy > bh * ps[bi] - 20 or r >= light_amt * 0.55: continue
-        d.rectangle((bx + wx, BASE - wy - 18, bx + wx + 12, BASE - wy), fill=(236, 205, 150, 200 if r > 0.05 else 90))
-    d.rectangle((0, BASE, W, H), fill=(14, 12, 14, 255))
-    for k in range(10):
-        yv = BASE + 40 + k * 34
-        d.line((80 + k * 30, yv, W - 80 - k * 30, yv), fill=(120, 30, 40, max(0, 60 - k * 6)), width=2)
+        if wy > bh * ps[bi] - 20 or r >= light_amt * 0.4: continue
+        d.rectangle((bx + wx, BASE - wy - 14, bx + wx + 8, BASE - wy), fill=GOLD + (170 if r > 0.05 else 70,))
+    d.line((0, BASE, W, BASE), fill=GOLD + (255,), width=2)
     comp(img, lay)
 
-# ---------------- table ----------------
+# ---------------- table: top-down, felt + brass rim ----------------
 TC, TR, SEATS = (540, 1180), 300, 10
 def seat_pos(i, r=440):
     ang = math.pi / 2 + i * 2 * math.pi / SEATS
     return TC[0] + r * math.cos(ang), TC[1] + r * math.sin(ang) * 0.92, ang
-CARD = Image.new("RGBA", (92, 132), (0, 0, 0, 0)); _cd = ImageDraw.Draw(CARD)
-_cd.rounded_rectangle((0, 0, 91, 131), 12, fill=RED + (255,)); _cd.rounded_rectangle((8, 8, 83, 123), 8, outline=CREAM + (255,), width=3)
-_cd.polygon([(46, 34), (66, 66), (46, 98), (26, 66)], outline=CREAM + (255,), width=3)
+CARD = Image.new("RGBA", (84, 120), (0, 0, 0, 0)); _cd = ImageDraw.Draw(CARD)
+_cd.rounded_rectangle((0, 0, 83, 119), 8, fill=IVORY + (255,)); _cd.rounded_rectangle((6, 6, 77, 113), 5, outline=GOLD + (255,), width=2)
+_cd.polygon([(42, 40), (54, 60), (42, 80), (30, 60)], outline=GOLD + (255,), width=2)
 def tx(p, z, f): return f[0] + (p[0] - f[0]) * z, f[1] + (p[1] - f[1]) * z
 
 def draw_table(img, t, mode, z=1.0, focus=TC, pulse=0.0, seat_label="ТЫ?"):
-    img.alpha_composite(radial(TC[0], TC[1], 760, (255, 190, 120), 0.22))
     lay = layer(); d = ImageDraw.Draw(lay); cx, cy = tx(TC, z, focus)
     for i in range(SEATS):
         if mode == "players" and i == 0: continue
-        sx, sy, _ = seat_pos(i); sx, sy = tx((sx, sy), z, focus); r = 74 * z
-        d.ellipse((sx - r, sy - r, sx + r, sy + r), fill=(30, 26, 28, 255), outline=(60, 52, 54, 255), width=3)
+        sx, sy, _ = seat_pos(i); sx, sy = tx((sx, sy), z, focus); r = 70 * z
+        d.ellipse((sx - r, sy - r, sx + r, sy + r), outline=GOLD_DIM + (255,), width=2)
     R = TR * z
-    d.ellipse((cx - R - 22 * z, cy - R * 0.92 - 22 * z, cx + R + 22 * z, cy + R * 0.92 + 22 * z), fill=(46, 30, 24, 255))
-    d.ellipse((cx - R, cy - R * 0.92, cx + R, cy + R * 0.92), fill=FELT + (255,), outline=(110, 30, 40, 255), width=4)
-    d.ellipse((cx - R * 0.72, cy - R * 0.66, cx + R * 0.72, cy + R * 0.66), outline=(100, 26, 36, 255), width=2)
+    d.ellipse((cx - R - 20 * z, cy - R * 0.92 - 20 * z, cx + R + 20 * z, cy + R * 0.92 + 20 * z), outline=GOLD + (255,), width=2)
+    d.ellipse((cx - R, cy - R * 0.92, cx + R, cy + R * 0.92), fill=FELT + (255,), outline=GOLD_DIM + (255,), width=2)
+    d.ellipse((cx - R * 0.72, cy - R * 0.66, cx + R * 0.72, cy + R * 0.66), outline=GOLD + (60,), width=1)
     comp(img, lay)
     if mode == "cards":
         for i in range(SEATS):
-            p = eo(prog(t, 0.55 + i * 0.09, 0.95 + i * 0.09))
+            p = eo(prog(t, 0.5 + i * 0.1, 1.05 + i * 0.1))
             if p <= 0: continue
             sx, sy, ang = seat_pos(i, 225)
             x = TC[0] + (sx - TC[0]) * p; y = TC[1] + (sy - TC[1]) * p
-            c = CARD.rotate(-math.degrees(ang) + 90 + (1 - p) * 220, expand=True, resample=Image.BICUBIC)
+            c = CARD.rotate(-math.degrees(ang) + 90 + (1 - p) * 120, expand=True, resample=Image.BICUBIC)
             img.alpha_composite(c, (int(x - c.width / 2), int(y - c.height / 2)))
     if mode == "players":
         lay = layer(); d = ImageDraw.Draw(lay)
         for i in range(1, SEATS):
-            p = eback(prog(t, 0.05 + i * 0.07, 0.4 + i * 0.07))
-            if p <= 0.15: continue
+            p = eo(prog(t, 0.05 + i * 0.07, 0.5 + i * 0.07))
+            if p <= 0.05: continue
             sx, sy, _ = seat_pos(i); sx, sy = tx((sx, sy), z, focus)
-            r = 58 * z * p; hr = 26 * z * p
-            d.ellipse((sx - r, sy - r, sx + r, sy + r), fill=(58, 52, 54, 255))
-            d.ellipse((sx - hr, sy - hr - 10 * z, sx + hr, sy + hr - 10 * z), fill=CREAM + (235,))
-            d.chord((sx - 46 * z * p, sy + 6 * z, sx + 46 * z * p, sy + 6 * z + 84 * z * p), 180, 360, fill=CREAM + (235,))
+            a = int(230 * p); hr = 22 * z
+            d.ellipse((sx - hr, sy - hr - 14 * z, sx + hr, sy + hr - 14 * z), outline=IVORY + (a,), width=2)
+            d.arc((sx - 40 * z, sy + 12 * z, sx + 40 * z, sy + 92 * z), 200, 340, fill=IVORY + (a,), width=2)
         comp(img, lay)
         sx, sy, _ = seat_pos(0); sx, sy = tx((sx, sy), z, focus)
         lay = layer(); d = ImageDraw.Draw(lay); r = 74 * z
-        d.ellipse((sx - r, sy - r, sx + r, sy + r), outline=RED + (255,), width=int(6 * z))
-        rr = r * (1 + 0.55 * pulse)
-        d.ellipse((sx - rr, sy - rr, sx + rr, sy + rr), outline=RED + (int(200 * (1 - pulse)),), width=4)
-        d.text((sx, sy), seat_label, font=fit_font(seat_label, "black", 48 * z, 2 * r - 16), fill=CREAM + (255,), anchor="mm")
-        glow(img, lay.copy(), 1.1, 34); comp(img, lay)
+        d.ellipse((sx - r, sy - r, sx + r, sy + r), outline=GOLD + (255,), width=3)
+        rr = r * (1 + 0.4 * pulse)
+        d.ellipse((sx - rr, sy - rr, sx + rr, sy + rr), outline=GOLD + (int(160 * (1 - pulse)),), width=2)
+        d.text((sx, sy), seat_label, font=fit_font(seat_label, "serif_i", 50 * z, 2 * r - 20), fill=GOLD + (255,), anchor="mm")
+        comp(img, lay)
 
-def _headline(img, t, s, d1=0.1, d2=0.35, size1=104, size2=112):
-    if s.get("l1"): kin(img, s["l1"], fit_font(s["l1"], "black", size1, 980), 540, 290, t, d1, CREAM)
-    if s.get("l2"): kin(img, s["l2"], fit_font(s["l2"], "black", size2, 980), 540, 415, t, d2, RED, glow_it=True)
+def _headline(img, t, s, d1=0.1, d2=0.4, size1=96, size2=104, y1=290, y2=410):
+    if s.get("l1"): kin(img, s["l1"], fit_font(s["l1"], "serif", size1, 940), 540, y1, t, d1, IVORY)
+    if s.get("l2"): kin(img, s["l2"], fit_font(s["l2"], "serif_i", size2, 960), 540, y2, t, d2, GOLD)
 
 def _small(img, t, text, y, t0):
     if not text: return
     lay = layer(); d = ImageDraw.Draw(lay)
-    tracked(d, 540, y, text, fit_font(text, "med", 40, 1000 - 0.3 * 40 * len(text)), CREAM + (230,), 0.3)
-    comp(img, lay, prog(t, t0, t0 + 0.3))
+    label(d, 540, y, text, 30, IVORY, 0.4, 940)
+    comp(img, lay, prog(t, t0, t0 + 0.5))
+
+def _orn(img, t, y, t0, half=110):
+    p = eo(prog(t, t0, t0 + 0.6))
+    if p <= 0: return
+    lay = layer(); d = ImageDraw.Draw(lay); ornament(d, 540, y, int(16 + (half - 16) * p)); comp(img, lay, p)
 
 # ---------------- scene renderers: fn(t, s) -> RGBA ----------------
 def sc_clock(t, s):
-    img = bg(); img.alpha_composite(radial(540, 820, 900, (90, 10, 20), 0.55))
+    img = bg()
     lay = layer(); dl = ImageDraw.Draw(lay)
-    dl.rounded_rectangle((130, 250, 950, 1700), 80, outline=DIM + (90,), width=4)
-    dl.rounded_rectangle((440, 285, 640, 320), 18, fill=DIM + (70,))
-    comp(img, lay, eo(prog(t, 0, 0.5)))
+    dl.rounded_rectangle((150, 250, 930, 1700), 70, outline=GOLD_DIM + (255,), width=2)
+    dl.rounded_rectangle((470, 290, 610, 312), 11, outline=GOLD_DIM + (255,), width=2)
+    comp(img, lay, eo(prog(t, 0, 0.6)))
     lay = layer(); dl = ImageDraw.Draw(lay)
-    tracked(dl, 540, 520, s.get("top", BRAND["day"]), F("med", 44), CREAM + (230,), 0.45)
-    comp(img, lay, prog(t, 0.05, 0.35))
+    label(dl, 540, 500, s.get("top", BRAND["day"]), 34, GOLD, 0.7)
+    comp(img, lay, prog(t, 0.05, 0.45))
     parts = s.get("time", BRAND["time"]).split()
     hh, mm = parts[0].split(":"); ampm = parts[1] if len(parts) > 1 else ""
-    big = F("black", 300); sm = F("black", 90); a = prog(t, 0, 0.3)
+    big = F("serif", 250); sm = F("sans_m", 56); a = prog(t, 0, 0.5)
     lay = layer(); dl = ImageDraw.Draw(lay)
     wh, wm, wc = dl.textlength(hh, font=big), dl.textlength(mm, font=big), dl.textlength(":", font=big)
-    wa = dl.textlength(ampm, font=sm) + 20 if ampm else 0
-    x0 = 540 - (wh + wc + wm + wa) / 2; yc = 720 + (1 - eo(a)) * 40
-    dl.text((x0, yc), hh, font=big, fill=CREAM + (255,), anchor="lm")
-    if int(t * 2) % 2 == 0: dl.text((x0 + wh, yc - 10), ":", font=big, fill=RED + (255,), anchor="lm")
-    dl.text((x0 + wh + wc, yc), mm, font=big, fill=CREAM + (255,), anchor="lm")
-    if ampm: dl.text((x0 + wh + wc + wm + 20, yc + 85), ampm, font=sm, fill=RED + (255,), anchor="ls")
+    wa = dl.textlength(ampm, font=sm) + 24 if ampm else 0
+    x0 = 540 - (wh + wc + wm + wa) / 2; yc = 700 + (1 - eo(a)) * 20
+    dl.text((x0, yc), hh, font=big, fill=IVORY + (255,), anchor="lm")
+    if int(t * 2) % 2 == 0: dl.text((x0 + wh, yc - 8), ":", font=big, fill=GOLD + (255,), anchor="lm")
+    dl.text((x0 + wh + wc, yc), mm, font=big, fill=IVORY + (255,), anchor="lm")
+    if ampm: dl.text((x0 + wh + wc + wm + 24, yc + 72), ampm, font=sm, fill=GOLD + (255,), anchor="ls")
     comp(img, lay, a)
-    if s.get("l1"): kin(img, s["l1"], fit_font(s["l1"], "black", 104, 760), 540, 1010, t, 0.55, CREAM)
-    if s.get("l2"): kin(img, s["l2"], fit_font(s["l2"], "black", 150, 760), 540, 1150, t, 0.9, RED, glow_it=True)
-    p = prog(t, 1.65, 2.05)
+    _orn(img, t, 880, 0.4, 100)
+    if s.get("l1"): kin(img, s["l1"], fit_font(s["l1"], "serif", 84, 720), 540, 1010, t, 0.55, IVORY)
+    if s.get("l2"): kin(img, s["l2"], fit_font(s["l2"], "serif_i", 120, 720), 540, 1140, t, 0.9, GOLD)
+    p = prog(t, 1.6, 2.1)
     if p > 0 and s.get("notif"):
-        lay = layer(); dl = ImageDraw.Draw(lay); y = 1360 + (1 - eo(p)) * 120
-        dl.rounded_rectangle((180, y, 900, y + 170), 36, fill=(32, 29, 32, 240), outline=(70, 64, 66, 255), width=2)
-        dl.rounded_rectangle((215, y + 45, 295, y + 125), 20, fill=RED + (255,))
-        dl.rectangle((231, y + 66, 279, y + 104), outline=CREAM + (255,), width=4)
-        dl.line((231, y + 66, 255, y + 88, 279, y + 66), fill=CREAM + (255,), width=4)
-        dl.text((325, y + 62), s.get("notif_title", "Сообщения"), font=F("semi", 36), fill=CREAM + (255,), anchor="lm")
-        dl.text((325, y + 112), s["notif"], font=fit_font(s["notif"], "light", 36, 540), fill=DIM + (255,), anchor="lm")
-        dl.text((865, y + 62), "сейчас", font=F("light", 28), fill=DIM + (255,), anchor="rm")
-        comp(img, lay, clamp(p * 1.5))
+        lay = layer(); dl = ImageDraw.Draw(lay); y = 1360 + (1 - eo(p)) * 60
+        dl.rounded_rectangle((200, y, 880, y + 160), 24, fill=INK2 + (245,), outline=GOLD_DIM + (255,), width=2)
+        dl.ellipse((232, y + 45, 302, y + 115), outline=GOLD + (255,), width=2)
+        dl.text((267, y + 81), "M", font=F("serif_i", 40), fill=GOLD + (255,), anchor="mm")
+        dl.text((330, y + 58), s.get("notif_title", "Сообщения"), font=F("sans_m", 32), fill=IVORY + (255,), anchor="lm")
+        dl.text((330, y + 106), s["notif"], font=fit_font(s["notif"], "sans_l", 32, 520), fill=MUTED + (255,), anchor="lm")
+        dl.text((850, y + 58), "сейчас", font=F("sans_l", 26), fill=MUTED + (255,), anchor="rm")
+        comp(img, lay, p)
     return img
 
 def sc_city(t, s):
-    img = bg(); img.alpha_composite(radial(540, BASE, 1100, (120, 16, 30), 0.65))
+    img = bg()
     draw_city(img, t, 0.3 + 0.7 * prog(t, 0.3, 1.6))
     lay = layer(); d = ImageDraw.Draw(lay)
     if "number" in s:
-        n = int(int(s["number"]) * eo(prog(t, 0.1, 1.2)))
-        d.text((540, 330), f"{n:,}".replace(",", " "), font=F("black", 170), fill=CREAM + (255,), anchor="mm")
-    if s.get("label"): tracked(d, 540, 470, s["label"], F("med", 42), CREAM + (220,), 0.45)
-    comp(img, lay, prog(t, 0, 0.25))
-    if s.get("l1"): kin(img, s["l1"], fit_font(s["l1"], "black", 100, 980), 540, 640, t, 1.45, CREAM)
-    if s.get("l2"): kin(img, s["l2"], fit_font(s["l2"], "black", 128, 980), 540, 770, t, 1.8, RED, glow_it=True)
+        n = int(int(s["number"]) * eo(prog(t, 0.1, 1.3)))
+        d.text((540, 330), f"{n:,}".replace(",", " "), font=F("serif", 160), fill=IVORY + (255,), anchor="mm")
+    if s.get("label"): label(d, 540, 470, s["label"], 32, GOLD, 0.55)
+    comp(img, lay, prog(t, 0, 0.4))
+    if s.get("l1"): kin(img, s["l1"], fit_font(s["l1"], "serif", 88, 940), 540, 640, t, 1.4, IVORY)
+    if s.get("l2"): kin(img, s["l2"], fit_font(s["l2"], "serif_i", 112, 960), 540, 760, t, 1.75, GOLD)
     return img
 
 def sc_table(t, s):
     img = bg(); draw_table(img, t, "cards")
-    _headline(img, t, s, 0.15, 0.45)
+    _headline(img, t, s, 0.15, 0.5)
     _small(img, t, s.get("small"), 1760, 1.7)
-    p = eio(prog(t, 0, 0.32))
-    if p < 1:
-        lay = layer(); ImageDraw.Draw(lay).rectangle((0, 0, W, int(H * (1 - p))), fill=RED + (255,)); comp(img, lay)
     return img
 
 def _flip_times(n, dur):
@@ -171,23 +169,25 @@ def _flip_times(n, dur):
 def sc_flip(t, s):
     roles = s.get("roles", ["МИРНЫЙ", "ДОКТОР", "ШЕРИФ", "МАФИЯ"])
     ft = _flip_times(len(roles), s["dur"])
-    last = roles[-1]; dark = last in ("МАФИЯ", "ДОН", "МАНЬЯК")
-    img = bg(); img.alpha_composite(radial(540, 1080, 800, (120, 16, 30), round(0.35 + 0.35 * prog(t, ft[-1], ft[-1] + 0.25), 2)))
-    _headline(img, t, s, 0.05, 0.3, 112, 100)
+    last = roles[-1]
+    img = bg()
+    _headline(img, t, s, 0.05, 0.3, 100, 96)
     face = "back"; sx = 1.0
     for i, f in enumerate(ft):
         if t >= f: face = roles[i]
     for i, f in enumerate(ft):
         if f - 0.12 <= t < f + 0.12:
             sx = abs((t - f) / 0.12); face = (roles[i - 1] if i > 0 else "back") if t < f else roles[i]
-    sx = max(sx, 0.02); enter = eback(prog(t, 0, 0.35)); scale = 0.85 + 0.15 * enter
+    sx = max(sx, 0.02); enter = eo(prog(t, 0, 0.45)); scale = 0.92 + 0.08 * enter
     landed = face == last and t >= ft[-1]
-    if landed: scale *= 1 + 0.06 * math.sin(prog(t, ft[-1] + 0.12, ft[-1] + 0.3) * math.pi)
+    if landed: scale *= 1 + 0.025 * math.sin(prog(t, ft[-1] + 0.12, ft[-1] + 0.4) * math.pi)
     c = card_face(face); cw, ch = max(2, int(CW * sx * scale)), int(CH * scale)
-    c2 = c.resize((cw, ch), Image.BICUBIC); y = 1080 + (1 - enter) * 300
-    if landed and dark:
-        g = layer(); g.alpha_composite(c2, (int(540 - cw / 2), int(y - ch / 2)))
-        r = Image.new("RGBA", (W, H), RED + (0,)); r.putalpha(g.getchannel("A")); glow(img, r, 0.9, 60)
+    c2 = c.resize((cw, ch), Image.BICUBIC); y = 1080 + (1 - enter) * 120
+    if landed:
+        lay = layer(); d = ImageDraw.Draw(lay); p = eo(prog(t, ft[-1], ft[-1] + 0.6))
+        m = 26 + 14 * p
+        d.rounded_rectangle((540 - cw / 2 - m, y - ch / 2 - m, 540 + cw / 2 + m, y + ch / 2 + m), 36, outline=GOLD + (int(200 * p),), width=2)
+        comp(img, lay)
     img.alpha_composite(c2, (int(540 - cw / 2), int(y - ch / 2)))
     _small(img, t, s.get("small"), 1600, ft[-1] + 0.4)
     return img
@@ -196,65 +196,57 @@ def sc_wake(t, s):
     img = bg()
     if s.get("serif"):
         lay = layer(); d = ImageDraw.Draw(lay)
-        d.text((540, 820), s["serif"], font=fit_font(s["serif"], "serif_i", 92, 960), fill=CREAM + (255,), anchor="mm")
-        comp(img, lay, prog(t, 0.1, 0.5) * (1 - prog(t, 1.0, 1.25)))
-    o = eo(prog(t, 1.25, 1.6))
+        d.text((540, 820), s["serif"], font=fit_font(s["serif"], "serif_i", 92, 940), fill=IVORY + (255,), anchor="mm")
+        comp(img, lay, prog(t, 0.1, 0.6) * (1 - prog(t, 1.0, 1.3)))
+    o = eo(prog(t, 1.25, 1.75))
     if t >= 1.2:
-        img.alpha_composite(radial(540, 800, 700, (140, 14, 30), round(0.5 * o, 2)))
         lay = layer(); d = ImageDraw.Draw(lay)
-        eye(d, 360, 760, 140, 80, o, RED + (255,)); eye(d, 720, 760, 140, 80, o, RED + (255,))
-        glow(img, lay.copy(), 1.2, 40); comp(img, lay)
-    if s.get("l1"): kin(img, s["l1"], fit_font(s["l1"], "black", 120, 980), 540, 1060, t, 1.35, CREAM, per=0.0)
-    if s.get("l2"): kin(img, s["l2"], fit_font(s["l2"], "black", 250, 1000), 540, 1240, t, 1.5, RED, per=0.0, rise=80, glow_it=True)
-    _small(img, t, s.get("small"), 1520, 2.1)
+        eye(d, 400, 780, 110, 52, o, GOLD); eye(d, 680, 780, 110, 52, o, GOLD)
+        comp(img, lay)
+    if s.get("l1"): kin(img, s["l1"], fit_font(s["l1"], "serif", 100, 940), 540, 1040, t, 1.4, IVORY, per=0.0)
+    if s.get("l2"): kin(img, s["l2"], fit_font(s["l2"], "serif_i", 200, 960), 540, 1220, t, 1.6, GOLD, per=0.0, rise=30)
+    _orn(img, t, 1380, 1.9, 110)
+    _small(img, t, s.get("small"), 1480, 2.1)
     return img
 
 def sc_seat(t, s):
     img = bg()
-    draw_table(img, t, "players", 1.0 + 0.12 * eio(prog(t, 0.2, s["dur"])), focus=(540, 1500), pulse=(t * 2) % 1.0, seat_label=s.get("seat_label", "ТЫ?"))
+    draw_table(img, t, "players", 1.0 + 0.08 * eio(prog(t, 0.2, s["dur"])), focus=(540, 1500), pulse=(t * 1.2) % 1.0, seat_label=s.get("seat_label", "ТЫ?"))
     _headline(img, t, s)
     return img
 
 def sc_text(t, s):
-    img = bg(); img.alpha_composite(radial(540, 960, 900, (120, 16, 30), 0.5))
-    if s.get("l1"): kin(img, s["l1"], fit_font(s["l1"], "black", 120, 980), 540, 820, t, 0.1, CREAM)
-    if s.get("l2"): kin(img, s["l2"], fit_font(s["l2"], "black", 170, 1000), 540, 980, t, 0.45, RED, glow_it=True)
-    _small(img, t, s.get("small"), 1200, 1.2)
+    img = bg()
+    lay = layer(); d = ImageDraw.Draw(lay); frame_lines(d, W, H, 60); comp(img, lay, prog(t, 0, 0.6))
+    if s.get("l1"): kin(img, s["l1"], fit_font(s["l1"], "serif", 110, 920), 540, 820, t, 0.1, IVORY)
+    if s.get("l2"): kin(img, s["l2"], fit_font(s["l2"], "serif_i", 150, 940), 540, 980, t, 0.45, GOLD)
+    _orn(img, t, 1120, 0.8, 110)
+    _small(img, t, s.get("small"), 1210, 1.1)
     return img
 
 def sc_end(t, s):
-    img = bg(); img.alpha_composite(radial(540, 780, 900, (110, 14, 28), 0.45))
+    img = bg()
     lay = layer(); d = ImageDraw.Draw(lay)
-    m = 60; L = (2 * (W - 2 * m) + 2 * (H - 2 * m)) * eio(prog(t, 0, 0.8))
+    m = 60; L = (2 * (W - 2 * m) + 2 * (H - 2 * m)) * eio(prog(t, 0, 1.0))
     for (a, b) in [((m, m), (W - m, m)), ((W - m, m), (W - m, H - m)), ((W - m, H - m), (m, H - m)), ((m, H - m), (m, m))]:
         if L <= 0: break
         sl = math.dist(a, b); f = min(1, L / sl)
-        d.line((a[0], a[1], a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f), fill=RED + (255,), width=5); L -= sl
+        d.line((a[0], a[1], a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f), fill=GOLD_DIM + (255,), width=2); L -= sl
     comp(img, lay)
-    lay = layer(); d = ImageDraw.Draw(lay); hat(d, 540, 470, 0.8, CREAM + (255,)); comp(img, lay, prog(t, 0.05, 0.3))
-    for txt, y, col, t0 in [("MAFIA", 680, CREAM, 0.0), ("NYC", 920, RED, 0.18)]:
-        q = prog(t, t0, t0 + 0.22)
-        if q <= 0: continue
-        lay = layer(); d = ImageDraw.Draw(lay)
-        d.text((540, y), txt, font=F("black", int(270 * (1.6 - 0.6 * eo(q)))), fill=col + (255,), anchor="mm")
-        if col == RED: glow(img, lay.copy(), 1.0, 50)
-        comp(img, lay, clamp(q * 2))
+    lay = layer(); d = ImageDraw.Draw(lay); monogram(d, 540, 400, 62); comp(img, lay, prog(t, 0.05, 0.45))
+    lay = layer(); d = ImageDraw.Draw(lay); wordmark(d, 540, 640, 190); comp(img, lay, eo(prog(t, 0.2, 0.7)))
     lay = layer(); d = ImageDraw.Draw(lay)
-    d.line((300, 1105, 780, 1105), fill=DIM + (200,), width=2)
-    tracked(d, 540, 1190, f'КАЖДУЮ {BRAND["day"]} · {BRAND["time"]}'.replace("КАЖДУЮ ПЯТНИЦА", "КАЖДУЮ ПЯТНИЦУ"), F("semi", 50), CREAM + (255,), 0.18)
-    tracked(d, 540, 1270, BRAND["place"], F("semi", 50), RED + (255,), 0.45)
-    comp(img, lay, prog(t, 0.5, 0.8))
+    label(d, 540, 1060, f'КАЖДУЮ ПЯТНИЦУ · {BRAND["time"]}', 38, IVORY, 0.4)
+    label(d, 540, 1130, BRAND["place"], 34, GOLD, 0.65)
+    comp(img, lay, prog(t, 0.6, 1.0))
     cta = s.get("cta", "ЗАПИШИСЬ НА ИГРУ")
     lay = layer(); d = ImageDraw.Draw(lay)
-    d.rounded_rectangle((150, 1420, 930, 1560), 70, fill=RED + (255,))
-    d.text((540, 1490), cta, font=fit_font(cta, "black", 64, 700), fill=CREAM + (255,), anchor="mm")
-    q = prog(t, 0.85, 1.15)
-    if q > 0:
-        glow(img, lay.copy(), 0.75 + 0.25 * math.sin(t * math.pi * 2), 40); comp(img, lay, clamp(q * 1.5))
+    outline_button(d, 540, 1380, cta, 720, 120, GOLD, 40)
+    comp(img, lay, prog(t, 0.9, 1.3))
     lay = layer(); d = ImageDraw.Draw(lay)
-    d.text((540, 1640), BRAND["signup"], font=F("light", 42), fill=CREAM + (230,), anchor="mm")
-    d.text((540, 1745), BRAND["handle"], font=F("med", 44), fill=DIM + (255,), anchor="mm")
-    comp(img, lay, prog(t, 1.1, 1.4))
+    d.text((540, 1520), BRAND["signup"], font=F("serif_i", 44), fill=IVORY + (230,), anchor="mm")
+    tracked(d, 540, 1620, BRAND["handle"], F("sans", 34), MUTED + (255,), 0.12)
+    comp(img, lay, prog(t, 1.1, 1.5))
     return img
 
 RENDER = {"clock": sc_clock, "city": sc_city, "table": sc_table, "flip": sc_flip, "wake": sc_wake, "seat": sc_seat, "text": sc_text, "end": sc_end}
@@ -262,14 +254,8 @@ RENDER = {"clock": sc_clock, "city": sc_city, "table": sc_table, "flip": sc_flip
 def frame(spec, si, fi):
     s = spec["scenes"][si]; t = fi / FPS
     img = RENDER[s["type"]](t, s)
-    flash = 0.55 * (1 - prog(t, 0, 0.12)) if si > 0 else 0
-    shake = (0, 0); k = fi
-    if s["type"] == "flip":
-        f = _flip_times(len(s.get("roles", [0, 0, 0, 0])), s["dur"])[-1]
-        if f + 0.1 <= t < f + 0.3: shake = ((-1) ** k * 10, (-1) ** (k + 1) * 6)
-    if s["type"] == "end" and t < 0.25: shake = ((-1) ** k * 12 * (1 - t / 0.25), 0)
-    if s["type"] == "wake" and 1.5 <= t < 1.7: shake = ((-1) ** k * 10, 0)
-    return post(img, si * 1000 + fi, flash, shake)
+    fade = (1 - eio(prog(t, 0, 0.25))) if si > 0 else 0   # soft dip from ink between scenes
+    return post(img, si * 1000 + fi, fade)
 
 def _render_scene(args):
     spec, si, outdir = args

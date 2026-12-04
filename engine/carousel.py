@@ -14,12 +14,10 @@ from .stills import _save
 CW, CH = 1080, 1350
 
 def _frame(img, d):
-    m = 50
-    d.rectangle((m, m, CW - m, CH - m), outline=RED + (255,), width=5)
-    d.rectangle((m + 16, m + 16, CW - m - 16, CH - m - 16), outline=(120, 100, 80, 255), width=2)
+    frame_lines(d, CW, CH)
 
 def _pager(d, i, n):
-    tracked(d, CW / 2, CH - 120, f"{i:02d} / {n:02d}", F("semi", 30), DIM + (255,), 0.3)
+    tracked(d, CW / 2, CH - 118, f"{i:02d} / {n:02d}", F("sans", 24), MUTED + (255,), 0.4)
 
 def _lines(d, text, font, maxw):
     out = []
@@ -28,62 +26,58 @@ def _lines(d, text, font, maxw):
     return out
 
 def cover(path, s, n):
-    img = bg(w=CW, h=CH); img.alpha_composite(radial(CW // 2, 520, 900, (120, 16, 30), 0.55, CW, CH))
-    d = ImageDraw.Draw(img); _frame(img, d)
-    hat(d, CW / 2, 220, 0.6, CREAM + (255,))
-    tracked(d, CW / 2, 340, s.get("kicker", "ИСТОРИЯ МАФИИ"), F("semi", 36), RED + (255,), 0.4)
-    f = F("black", 112); lines = _lines(d, s["title"].upper(), f, CW - 220)
-    while len(lines) > 4 and f.size > 70:
-        f = F("black", f.size - 8); lines = _lines(d, s["title"].upper(), f, CW - 220)
-    lh = f.size * 1.05; y0 = 690 - lh * (len(lines) - 1) / 2
-    lay = layer(CW, CH); dl = ImageDraw.Draw(lay)
+    img = bg(w=CW, h=CH); d = ImageDraw.Draw(img); _frame(img, d)
+    monogram(d, CW / 2, 230, 54)
+    label(d, CW / 2, 350, s.get("kicker", "ИСТОРИЯ МАФИИ"), 28, GOLD, 0.6)
+    f = F("serif", 104); lines = _lines(d, s["title"], f, CW - 240)
+    while len(lines) > 4 and f.size > 64:
+        f = F("serif", f.size - 8); lines = _lines(d, s["title"], f, CW - 240)
+    lh = f.size * 1.12; y0 = 650 - lh * (len(lines) - 1) / 2
     for k, ln in enumerate(lines):
-        col = RED if k == len(lines) - 1 else CREAM
-        (dl if col == RED else d).text((CW / 2, y0 + k * lh), ln, font=f, fill=col + (255,), anchor="mm")
-    glow(img, lay.copy(), 0.9, 40); comp(img, lay); d = ImageDraw.Draw(img)
+        last = k == len(lines) - 1 and len(lines) > 1
+        fnt = F("serif_i", f.size) if last else f
+        d.text((CW / 2, y0 + k * lh), ln, font=fnt, fill=(GOLD if last else IVORY) + (255,), anchor="mm")
+    ornament(d, CW / 2, y0 + (len(lines) - 1) * lh + 110, 90)
     if s.get("sub"):
-        fs = F("serif_i", 46); sl = _lines(d, s["sub"], fs, CW - 260)
-        for k, ln in enumerate(sl):
-            d.text((CW / 2, 1000 + k * 60), ln, font=fs, fill=CREAM + (230,), anchor="mm")
-    tracked(d, CW / 2, 1130, "ЛИСТАЙ  →", F("bold", 34), RED + (255,), 0.3)
+        fs = F("serif_i", 42); sl = _lines(d, s["sub"], fs, CW - 300)
+        yy = y0 + (len(lines) - 1) * lh + 190
+        for k, ln in enumerate(sl[:3]):
+            d.text((CW / 2, yy + k * 58), ln, font=fs, fill=MUTED + (255,), anchor="mm")
+    label(d, CW / 2, 1140, "ЛИСТАЙ  →", 26, GOLD, 0.5)
     _pager(d, 1, n); _save(img, path)
 
 def story(path, s, i, n):
-    img = bg(w=CW, h=CH); img.alpha_composite(radial(CW // 2, 300, 800, (110, 14, 28), 0.35, CW, CH))
-    d = ImageDraw.Draw(img); _frame(img, d)
-    lay = layer(CW, CH); dl = ImageDraw.Draw(lay)
-    dl.text((150, 230), f"{i - 1:02d}", font=F("black", 150), fill=RED + (255,), anchor="lm")
-    glow(img, lay.copy(), 0.8, 30); comp(img, lay); d = ImageDraw.Draw(img)
-    ft = F("black", 72); tl = _lines(d, s["title"].upper(), ft, CW - 300)
+    img = bg(w=CW, h=CH); d = ImageDraw.Draw(img); _frame(img, d)
+    x0 = 150
+    d.text((x0, 250), f"{i - 1:02d}", font=F("serif_i", 110), fill=GOLD + (255,), anchor="ls")
+    d.line((x0 + 150, 222, CW - 150, 222), fill=GOLD_DIM + (255,), width=1)
+    ft = F("serif", 70); tl = _lines(d, s["title"], ft, CW - 300)
     while len(tl) > 2 and ft.size > 50:
-        ft = F("black", ft.size - 6); tl = _lines(d, s["title"].upper(), ft, CW - 300)
-    y = 380
+        ft = F("serif", ft.size - 6); tl = _lines(d, s["title"], ft, CW - 300)
+    y = 370
     for ln in tl:
-        d.text((150, y), ln, font=ft, fill=CREAM + (255,), anchor="lm"); y += ft.size * 1.1
-    d.line((150, y + 10, 270, y + 10), fill=RED + (255,), width=4); y += 80
-    fb = F("med", 52); bl = _lines(d, s["text"], fb, CW - 300)
-    while y + len(bl) * fb.size * 1.4 > CH - 200 and fb.size > 32:
-        fb = F("med", fb.size - 2); bl = _lines(d, s["text"], fb, CW - 300)
+        d.text((x0, y), ln, font=ft, fill=IVORY + (255,), anchor="lm"); y += ft.size * 1.15
+    d.line((x0, y + 6, x0 + 90, y + 6), fill=GOLD + (255,), width=2); y += 70
+    fb = F("sans_l", 48); bl = _lines(d, s["text"], fb, CW - 300)
+    while y + len(bl) * fb.size * 1.6 > CH - 200 and fb.size > 30:
+        fb = F("sans_l", fb.size - 2); bl = _lines(d, s["text"], fb, CW - 300)
     for ln in bl:
-        d.text((150, y + fb.size), ln, font=fb, fill=CREAM + (225,), anchor="ls"); y += fb.size * 1.4
+        d.text((x0, y + fb.size), ln, font=fb, fill=IVORY + (235,), anchor="ls"); y += fb.size * 1.6
     _pager(d, i, n); _save(img, path)
 
 def cta(path, i, n, line):
-    img = bg(w=CW, h=CH); img.alpha_composite(radial(CW // 2, 560, 900, (130, 16, 30), 0.55, CW, CH))
-    d = ImageDraw.Draw(img); _frame(img, d)
-    lay = layer(CW, CH); dl = ImageDraw.Draw(lay)
-    eye(dl, 380, 330, 130, 74, 1.0, RED + (255,)); eye(dl, 700, 330, 130, 74, 1.0, RED + (255,))
-    glow(img, lay.copy(), 1.0, 40); comp(img, lay); d = ImageDraw.Draw(img)
-    f = F("black", 84); ll = _lines(d, line.upper(), f, CW - 240)
-    y = 560 - (len(ll) - 1) * 46
-    for ln in ll:
-        d.text((CW / 2, y), ln, font=f, fill=CREAM + (255,), anchor="mm"); y += 92
-    tracked(d, CW / 2, 820, f'{BRAND["day"]} · {BRAND["time"]}', F("semi", 50), CREAM + (255,), 0.2)
-    tracked(d, CW / 2, 895, BRAND["place"], F("semi", 50), RED + (255,), 0.45)
-    t = "ЗАПИСЬ: " + BRAND["signup"].upper()
-    d.rounded_rectangle((170, 975, CW - 170, 1085), 55, fill=RED + (255,))
-    d.text((CW / 2, 1030), t, font=fit_font(t, "black", 46, CW - 400), fill=CREAM + (255,), anchor="mm")
-    d.text((CW / 2, 1160), BRAND["handle"], font=F("med", 38), fill=DIM + (255,), anchor="mm")
+    img = bg(w=CW, h=CH); d = ImageDraw.Draw(img); _frame(img, d)
+    eye(d, 410, 300, 95, 46, 1.0, GOLD); eye(d, 670, 300, 95, 46, 1.0, GOLD)
+    f = F("serif", 76); ll = _lines(d, line, f, CW - 260)
+    y = 520 - (len(ll) - 1) * 48
+    for k, ln in enumerate(ll):
+        last = k == len(ll) - 1 and len(ll) > 1
+        d.text((CW / 2, y), ln, font=F("serif_i", 76) if last else f, fill=(GOLD if last else IVORY) + (255,), anchor="mm"); y += 96
+    ornament(d, CW / 2, y + 20, 100)
+    label(d, CW / 2, y + 110, f'{BRAND["day"]} · {BRAND["time"]}', 36, IVORY, 0.4)
+    label(d, CW / 2, y + 175, BRAND["place"], 32, GOLD, 0.65)
+    outline_button(d, CW / 2, 1050, "Запись: " + BRAND["signup"], 680, 100, GOLD, 30)
+    tracked(d, CW / 2, 1150, BRAND["handle"], F("sans", 30), MUTED + (255,), 0.12)
     _pager(d, i, n); _save(img, path)
 
 def make_carousel(spec, out_dir, prefix):
